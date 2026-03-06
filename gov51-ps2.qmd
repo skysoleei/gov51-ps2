@@ -392,3 +392,5 @@ print(round(preds, 2))
 
 round(preds[1] - preds[2], 4)
 ```
+
+Small Note:
