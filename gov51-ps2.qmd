@@ -1,0 +1,394 @@
+---
+title: "gov51-ps2"
+format: pdf
+editor: visual
+---
+
+## GitHub link: <https://github.com/skysoleei/gov51-ps2.git>
+
+## Part 1
+
+```{r}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+
+library(tidyverse)
+
+gay <- read_csv("data/raw/gay.csv")
+
+```
+
+Question 1.1: There are 69592 total observations in gay.csv. The study takes two unique values. The treatment conditions in the treatment variable are `No Contact`, `Recycling Script by Gay Canvasser`, `Same-Sex Marriage Script by Gay Canvasser`, `Recycling Script by Straight Canvasser` and `Same-Sex Marriage Script by Straight Canvasser`.
+
+```{r}
+nrow(gay)
+unique(gay$study)
+unique(gay$treatment)
+```
+
+Question 1.2: The treatment group that shows the highest average support would be the Recycling Script by Gay Canvasser, with a average of about 3.13.
+
+```{r}
+study1w1 <- gay |>
+  filter(study == 1, wave == 1)
+
+study1w1 |>
+  group_by(treatment) |>
+  summarize(meanssm = mean(ssm, na.rm = TRUE),
+            .groups = "drop") |>
+  arrange(desc(meanssm))
+```
+
+Question 1.3: The standard deviations (as you can see) are pretty similar across all groups, ranging from 1.6 to 1.7. This is important in a randomized experiment because by having a similar group spread within shows that randomization balanced not only the averages across groups but also the variability within them. No group is more homogeneous than the other.
+
+```{r}
+study1w1 |>
+  group_by(treatment) |>
+  summarize(sdssm = sd(ssm, na.rm = TRUE),
+            .groups = "drop")
+```
+
+Question 1.4
+
+```{r}
+
+meandf <- study1w1 |>
+  group_by(treatment) |>
+  summarize(meanssm = mean(ssm, na.rm = TRUE),
+            .groups = "drop")
+
+ggplot(meandf, aes(x = reorder(treatment, meanssm), y = meanssm)) +
+  geom_col(fill = "purple", color = "white") +
+  coord_flip() + 
+  labs(
+    title    = "Mean Same-Sex Marriage Attitude by Treatment Group",
+    subtitle = "Study 1, Wave 1",
+    x        = "Treatment Group",
+    y        = "Mean SSM Score"
+  ) +
+  theme_minimal()
+```
+
+Question 1.5: The mean for the gay canvasser group is about 3.03 with a standard deviation of about 1.67. The mean for the no contact group is about 3.04 with a standard deviation of about 1.68. The standard difference in means at the baseline is about -0.01 which is very much below the 0.25 threshold. This shows us that there is good balance between the gay canvasser and no contact groups at Study 1 Wave 1.
+
+```{r}
+
+gayc <- study1w1 |>
+  filter(treatment == "Same-Sex Marriage Script by Gay Canvasser")
+
+noc <- study1w1 |>
+  filter(treatment == "No Contact")
+
+meangayc <- mean(gayc$ssm, na.rm = TRUE)
+meangayc
+sdgayc <- sd(gayc$ssm, na.rm = TRUE)
+sdgayc
+meannoc <-  mean(noc$ssm, na.rm = TRUE)
+meannoc
+sdnoc <- sd(noc$ssm, na.rm = TRUE)
+sdnoc
+
+stddiff <- (meangayc - meannoc) / (sqrt((sdgayc^2 + sdnoc^2) / 2))
+stddiff
+```
+
+Question 1.6: The different in means is about 0.1. The difference at Wave 2 suggests that is consistent with a positive treatment effect. Since randomization makes sure that we are able to compare at baseline, the difference can be due to the canvassing conversations rather than any of the preexisting differences.
+
+```{r}
+
+study1w2 <- gay |>
+  filter(study == 1, wave ==2)
+
+gaycw2 <- study1w2 |>
+  filter(treatment == "Same-Sex Marriage Script by Gay Canvasser") |>
+  summarize(meanssm = mean(ssm, na.rm = TRUE)) |>
+  pull()
+
+gaycw2
+
+nocw2 <- study1w2 |>
+  filter(treatment == "No Contact") |>
+  summarize(meanssm = mean(ssm, na.rm = TRUE)) |>
+  pull()
+
+nocw2
+  
+```
+
+## Part 2
+
+Problem 2.1: The gayreshaped.csv has 11,948 observations with columns: `study`, `treatment`, `therm1`, `therm2`, `therm3`, `therm4`. The ccap2012.csv has 43,998 observations with columns `caseid` and `gaytherm`.
+
+```{r}
+gayr <- read_csv("data/raw/gayreshaped.csv")
+ccap  <- read_csv("data/raw/ccap2012.csv")
+```
+
+Problem 2.2: Something that I noticed is that the summary stats are pretty close. Since LaCour's Study 1 baseline has a mean of 58.38, median of 52 and SD of 28.50 while the CCAP has a mean of 58.71, median of 54 and SD of 29.37.
+
+```{r}
+s1base <- gayr |>
+  filter(study == 1)|>
+  pull(therm1)
+
+ccaptherm <- ccap |>
+  pull(gaytherm) |>
+  na.omit()
+
+lacourstats <- tibble(
+  Source = "LaCour Study 1",
+  Mean   = round(mean(s1base,   na.rm = TRUE), 2),
+  Median = round(median(s1base, na.rm = TRUE), 2),
+  SD     = round(sd(s1base,     na.rm = TRUE), 2)
+)
+
+ccapstats <- tibble(
+  Source = "CCAP 2012",
+  Mean   = round(mean(ccaptherm),   2),
+  Median = round(median(ccaptherm), 2),
+  SD     = round(sd(ccaptherm),     2)
+)
+
+bind_rows(lacourstats, ccapstats)
+
+```
+
+Question 2.3: Based off of comparing the two histograms, you can see that both dip and rise at some similar points, especially at around 0, 50 and 100. The two surveys should really be different either because of sample design and geography. Seeing that they are very similar may suggest that LaCours baseline data was generated from sampling from the CCAP so not from different populations.
+
+```{r}
+
+datacombined <- bind_rows(
+  tibble(therm = s1base,    Source = "LaCour Study 1"),
+  tibble(therm = ccaptherm, Source = "CCAP 2012")
+)
+
+ggplot(datacombined, aes(x = therm)) +
+  geom_histogram(breaks = seq(0, 100, by = 5),
+                 fill = "purple", color = "white") +
+  facet_wrap(~ Source) +
+  labs(
+    title = "Baseline Feeling Thermometer: LaCour Study 1 vs. CCAP 2012",
+    x     = "Feeling Thermometer Score",
+    y     = "Count"
+  ) +
+  theme_minimal()
+```
+
+Question 2.4: The study that shows a more plausible patterns would be Study 2. This is because they had a retest correlation of about 0.97 and a change SD of 6.61, meaning people's answers moved around a realistic amount between waves. Study 1 is suspicious because people's answers barely changed at all a correlation of 0.9976 and a change SD of only 1.99 as if someone just copied the Wave 1 answers and changed a few numbers by tiny amounts. 
+
+```{r}
+
+dataresults <- gayr |>
+  filter(treatment == "No Contact",
+         !is.na(therm1),
+         !is.na(therm2)) |>
+  group_by(study) |>
+  summarize(
+    n           = n(),
+    retestcorr = round(cor(therm1, therm2, use = "complete.obs"), 4),
+    sdchange   = round(sd(therm2 - therm1, na.rm = TRUE), 4),
+    .groups     = "drop"
+  )
+
+dataresults
+```
+
+Question 2.5: Study 1 shows points clustering perfectly on the 45 degree line with no scatter. Real panel data does not usually look like this which raises a lot of concerns about the genuine respondents opinions shift across interviews. Study 2 shows a realistic cloud around the 45 degree line with a decent amount of spread which would reflect a lot of natural variation in survey responses. Because of this Study 2 is more like real longitudinal data.
+
+```{r}
+
+ctrldata <- gayr |>
+  filter(treatment == "No Contact",
+         !is.na(therm1),
+         !is.na(therm2)) |>
+  mutate(Study = paste("Study", study))
+
+ggplot(ctrldata, aes(x = therm1, y = therm2)) +
+  geom_point(alpha = 0.15, size = 0.8, color = "purple") +
+  geom_abline(slope = 1, intercept = 0,
+              color = "red", linetype = "dashed", linewidth = 0.8) +
+  facet_wrap(~ Study) +
+  labs(
+    title   = "Baseline vs. Follow-up Feeling Thermometer",
+    x       = "therm1",
+    y       = "therm2",
+    caption = "Red dashed line = 45 degree line (perfect agreement)"
+  ) +
+  theme_minimal()
+```
+
+Question 2.6: There are three things about Study 1 that all point to the same problem that the data looks fake. First the baseline scores in Study 1 match a completely separate national survey (the CCAP) almost perfectly with nearly identical means (58.38 vs. 58.71) and standard deviations (28.50 vs. 29.37). If LaCour had actually gone out and collected his own data the numbers would look at least a little different. Second when the same people are asked the same question twice in Study 1, their answers barely change at all with a retest correlation of 0.9976 which is way too perfect compared to the realistic range of 0.95 to 0.97. Third the average amount that any one person's answer changed between waves is only 1.99 points in Study 1 compared to 6.61 points in Study 2 which is suspiciously small because real people's opinions always change at least a little. All three of these red flags are exactly what you would see if someone took scores from the CCAP survey and just added tiny random numbers to create fake follow up responses. A fabricator would produce data with these properties because it is the easiest and most convincing way to fake a large dataset rather than having to make the effort to actually survey several people.
+
+## Part 3 
+
+Problem 3.1: There are 2,441 observations.
+
+```{r}
+
+study2 <- gayr |>
+  filter(study == 2)
+
+nrow(study2)
+
+study2 |>
+  group_by(treatment) |>
+  summarize(
+    n    = n(),
+    mean = round(mean(therm1, na.rm = TRUE), 2),
+    sd   = round(sd(therm1,   na.rm = TRUE), 2),
+    .groups = "drop"
+  )
+```
+
+Question 3.2: Visually, they show very similar distributions at the same points 0, 50 and 100. The only visible difference is that Study 1 has a lot more observations with 9,507 while Study 2 has 2,441. This raises a lot of questions about their similarities and why that may be.
+
+```{r}
+s1basedf <- gayr |>
+  filter(study == 1) |>
+  select(therm1) |>
+  mutate(Study = "Study 1")
+
+s2basedf <- gayr |>
+  filter(study == 2) |>
+  select(therm1) |>
+  mutate(Study = "Study 2")
+
+bind_rows(s1basedf, s2basedf) |>
+  ggplot(aes(x = therm1)) +
+  geom_histogram(breaks = seq(0, 100, by = 5),
+                 fill = "purple", color = "white") +
+  facet_wrap(~ Study) +
+  labs(
+    title = "Baseline Distributions: Study 1 vs. Study 2",
+    x     = "Feeling Thermometer Score (0-100)",
+    y     = "Count"
+  ) +
+  theme_minimal()
+```
+
+Question 3.3: The standard difference in the baseline means is about 0.05 which is may below the 0.25 threshold. The groups do look well balances with their very similar means and standard deviations.
+
+```{r}
+study2gayc <- study2 |>
+  filter(treatment == "Same-Sex Marriage Script by Gay Canvasser")
+
+study2noc <- study2 |>
+  filter(treatment == "No Contact")
+
+meangc2 <- mean(study2gayc$therm1, na.rm = TRUE)
+meangc2
+sdgc2 <- sd(study2gayc$therm1,   na.rm = TRUE)
+sdgc2
+meannc2 <- mean(study2noc$therm1, na.rm = TRUE)
+meannc2
+sdnc2 <- sd(study2noc$therm1,   na.rm = TRUE)
+sdnc2
+
+stddiff2 <- (meangc2 - meannc2) / sqrt((sdgc2^2 + sdnc2^2) / 2)
+stddiff2
+```
+
+Question 3.4: The different in post-period means is about 3.57.
+
+```{r}
+
+gcm2 <- mean(study2gayc$therm2, na.rm = TRUE)
+ncm2 <- mean(study2noc$therm2, na.rm = TRUE)
+
+gcm2 - ncm2
+```
+
+Question 3.5: The 95 confidence interval is (1.13,6) which does not include zero. This tells me that we can reject the null hypothesis of no difference at conventional significance levels. This proves that the gay canvassing conversations were associated with a meaningful increase in warmth toward gay men and lesbians.
+
+```{r}
+gcvar2 <- var(study2gayc$therm2, na.rm = TRUE)
+ncvar2 <- var(study2noc$therm2, na.rm = TRUE)
+gcn2   <- sum(!is.na(study2gayc$therm2))
+ncn2   <- sum(!is.na(study2noc$therm2))
+
+sediff <- sqrt(gcvar2 / gcn2 + ncvar2 / ncn2)
+diff2   <- gcm2 - ncm2
+cilo   <- diff2 - 1.96 * sediff
+cilo 
+cihi   <- diff2 + 1.96 * sediff
+cihi
+
+
+```
+
+Question 3.6: Correlations with baseline are about 0.97 (Wave 2), 0.96 (Wave 3), and 0.97 (Wave 4). The correlations (attitudes) become increasingly less predictable from baseline as time passes and new experiences intervene. This tells me that the stability and correlations stay in the realistic 0.95-0.97 band.
+
+Question 3.7: Study 2 looks different from Study 1 in every way that matters. When the same people are surveyed twice in Study 2, their answers move around by about 6.61 points on average which is more than three times the 1.99 points seen in Study 1 and the re-est correlation of 0.9734 is lower than Study 1s 0.9976. The actual treatment effect in Study 2 is also much smaller with only about 3.6 thermometer points which makes sense because different canvassers are more or less convincing and people's opinions shift for all kinds of reasons. Fabricated data looks too clean and too big because the person making it up does not build in enough of that natural messiness. Simple measurement tools caught the fraud by showing three things no real data should show which was a baseline distribution that perfectly matched a national survey, retest correlations that were too perfect and within person changes that were too small, which is calculated through mean, sd, histograms, etc.
+
+## Part 4
+
+Problem 4.1:
+
+```{r}
+
+s1ctrl <- gayr |>
+  filter(study == 1, treatment == "No Contact") |>
+  select(therm1, therm2) |>
+  drop_na()
+
+fits_1 <- lm(therm2 ~ therm1, data = s1ctrl)
+summary(fits_1)
+```
+
+Problem 4.2: Study 1 has a slope of 0.99 and an R- squared of about 1, which is suspiciously close to perfect. Study 2 looks more realistic with a slope of 0.9687 and a R-squared of 0.9476 because in real surveys people who gave extreme answers the first time tend to give slightly less extreme answers the second time which naturally pulls the slope below 1 and lowers the R squared. Study 1 being so close to perfect is itself a red flag that the data was fabricated.
+
+```{r}
+
+s2ctrlreg <- gayr |>
+  filter(study == 2, treatment == "No Contact") |>
+  select(therm1, therm2) |>
+  drop_na()
+
+fit_s2 <- lm(therm2 ~ therm1, data = s2ctrlreg)
+summary(fit_s2)
+```
+
+Problem 4.3: The coefficient on treated (b1 = 3.568) is the same to the difference in means from Q3.4. B0 estimates estimates the mean outcome for the control group. The treatment effect is statistically significant ( since t = 2.87, p = 0.004 \< 0.05) so we reject the null hypothesis at alpha = 0.05.
+
+```{r}
+
+s2reg <- gayr |>
+  filter(study == 2,
+         treatment %in% c("Same-Sex Marriage Script by Gay Canvasser",
+                          "No Contact")) |>
+  mutate(treated = as.integer(
+    treatment == "Same-Sex Marriage Script by Gay Canvasser"
+  )) |>
+  select(therm2, therm1, treated) |>
+  drop_na()
+
+fittreat <- lm(therm2 ~ treated, data = s2reg)
+summary(fittreat)
+```
+
+Question 4.4: The estimate of b1 dropped from 3.57 to 2.46. The standard error decreased from 1.24 to 0.34. Once you know where someone started on the thermometer scale at Wave 1 you can already predict pretty well where they will end up at Wave 2 so adding that baseline score into the regression takes out a lot of the noise. This makes it much easier to detect the treatment effect precisely when you control for the baseline attitudes.
+
+```{r}
+
+fitcontrol <- lm(therm2 ~ treated + therm1, data = s2reg)
+summary(fitcontrol)
+
+round(summary(fitcontrol)$coefficients["treated", "Std. Error"], 4)
+round(summary(fitcontrol)$coefficients["treated", "t value"],    4)
+round(summary(fitcontrol)$coefficients["treated", "Pr(>|t|)"],   4)
+```
+
+Question 4.5: Adding therm1 as a control variable makes the model a lot better at explaining Wave 2 scores jumping from an R-squared of 0.004 to 0.925. This tells you that where someone started matters way more than whether they were treated. If you already know someone gave a score of 50 at baseline you can predict their Wave 2 score pretty accurately regardless of which group they were in. Two hypothetical people who both started at 50 would be predicted to score 52.48 if they were treated and 50.02 if they were not a difference of only 2.46 points which is exactly the b1 coefficient from the regression. The treatment nudges people's scores up a little but it is their starting point that does most of the work.
+
+```{r}
+
+round(summary(fittreat)$r.squared,4)
+round(summary(fitcontrol)$r.squared, 4)
+
+newdata <- data.frame(treated = c(1, 0), therm1 = c(50, 50))
+preds <- predict(fitcontrol, newdata = newdata)
+names(preds) <- c("Person A", "Person B")
+
+print(round(preds, 2))
+
+round(preds[1] - preds[2], 4)
+```
